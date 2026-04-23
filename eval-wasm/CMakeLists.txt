@@ -1,0 +1,89 @@
+cmake_minimum_required(VERSION 3.24)
+project(icc-eval-wasm VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT EMSCRIPTEN)
+  message(FATAL_ERROR "This project must be configured with emcmake (emscripten).")
+endif()
+
+# ── Locate iccDEV source ────────────────────────────────────────────────────
+set(ICCDEV_ROOT "/home/colour/code/iccdev" CACHE PATH "Root of iccDEV source tree")
+set(ICCPROFLIB_DIR "${ICCDEV_ROOT}/IccProfLib")
+
+if(NOT EXISTS "${ICCPROFLIB_DIR}/IccProfile.h")
+  message(FATAL_ERROR "IccProfLib headers not found at ${ICCPROFLIB_DIR}")
+endif()
+
+# Authoritative source list — mirrors Build/Cmake/IccProfLib/CMakeLists.txt.
+# IccEval.cpp and IccPrmg.cpp are both in here already; we just actually
+# reference them from eval-wrapper.cpp.
+set(ICCPROFLIB_SOURCES
+  IccApplyBPC.cpp IccArrayBasic.cpp IccArrayFactory.cpp IccCAM.cpp IccCmm.cpp
+  IccConvertUTF.cpp IccEncoding.cpp IccEnvVar.cpp IccEval.cpp IccIO.cpp
+  IccMatrixMath.cpp IccMpeACS.cpp IccMpeBasic.cpp IccMpeCalc.cpp IccMpeFactory.cpp
+  IccMpeSpectral.cpp IccPrmg.cpp IccPcc.cpp IccProfile.cpp IccSolve.cpp
+  IccSparseMatrix.cpp IccStructBasic.cpp IccStructFactory.cpp IccTagBasic.cpp
+  IccTagComposite.cpp IccTagDict.cpp IccTagEmbedIcc.cpp IccTagFactory.cpp
+  IccTagLut.cpp IccTagMPE.cpp IccTagProfSeqId.cpp IccUtil.cpp IccXformFactory.cpp
+  IccMD5.cpp IccCmmSearch.cpp)
+
+list(TRANSFORM ICCPROFLIB_SOURCES PREPEND "${ICCPROFLIB_DIR}/")
+
+set(ICCPROFLIB_VERSION_STRING "${PROJECT_VERSION}-wasm")
+configure_file(
+  "${ICCPROFLIB_DIR}/IccProfLibVer.h.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated/IccProfLibVer.h"
+  @ONLY)
+
+# ── nlohmann/json (host system header) ──────────────────────────────────────
+# Same trick as icctools: symlink the nlohmann/ dir into the build tree so
+# we don't pull in host glibc headers under Emscripten.
+find_path(NLOHMANN_JSON_SRC
+  NAMES nlohmann/json.hpp
+  PATHS /usr/include /usr/local/include
+  NO_CMAKE_FIND_ROOT_PATH
+  NO_DEFAULT_PATH)
+if(NOT NLOHMANN_JSON_SRC)
+  message(FATAL_ERROR "nlohmann/json.hpp not found — install nlohmann-json3-dev")
+endif()
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/third-party")
+file(CREATE_LINK
+  "${NLOHMANN_JSON_SRC}/nlohmann"
+  "${CMAKE_CURRENT_BINARY_DIR}/third-party/nlohmann"
+  SYMBOLIC)
+set(NLOHMANN_JSON_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/third-party")
+
+# ── icceval target ──────────────────────────────────────────────────────────
+add_executable(icceval eval-wrapper.cpp ${ICCPROFLIB_SOURCES})
+
+target_include_directories(icceval PRIVATE
+  "${ICCPROFLIB_DIR}"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated"
+  "${NLOHMANN_JSON_INCLUDE_DIR}")
+
+target_compile_options(icceval PRIVATE
+  -O3
+  -fexceptions
+  -Wno-deprecated-declarations)
+
+target_link_options(icceval PRIVATE
+  -O3
+  -fexceptions
+  -lembind
+  -sMODULARIZE=1
+  -sEXPORT_ES6=1
+  -sEXPORT_NAME=createIccEvalModule
+  -sENVIRONMENT=web,worker,node
+  -sALLOW_MEMORY_GROWTH=1
+  -sINITIAL_MEMORY=32MB
+  -sMAXIMUM_MEMORY=512MB
+  -sSTACK_SIZE=1MB
+  # CSP-safe: no new Function()/eval().
+  -sDYNAMIC_EXECUTION=0
+  # Unwrap embind CppException -> .what() for JS-side error messages.
+  -sEXPORTED_RUNTIME_METHODS=getExceptionMessage,decrementExceptionRefcount)
+
+set_target_properties(icceval PROPERTIES SUFFIX ".mjs")

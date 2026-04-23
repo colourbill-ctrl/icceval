@@ -1,0 +1,110 @@
+.layout {
+  width: 841px;
+  max-width: 100%;
+  margin: 6px auto;
+  background: var(--surface);
+  min-height: calc(100vh - 12px);
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  background: var(--header-bg);
+  color: #ffffff;
+  border-bottom: 2px solid #ffffff;
+  padding: 14px 22px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.logo {
+  font-family: Arial, Verdana, Helvetica, sans-serif;
+  font-size: 18px;
+  font-weight: bold;
+  letter-spacing: 0.3px;
+  color: #ffffff;
+  text-transform: uppercase;
+}
+
+.subtitle {
+  font-size: 11px;
+  color: #bfbfbf;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.banner {
+  background: var(--surface);
+  border-bottom: 15px solid var(--header-bg);
+  padding: 16px 24px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.banner strong {
+  color: var(--accent);
+}
+
+.main {
+  flex: 1;
+  padding: 24px 25px 50px 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.errorBanner {
+  background: #fbe6ec;
+  border: 1px solid var(--accent);
+  border-left-width: 4px;
+  padding: 10px 14px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.profileCard {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  padding: 12px 16px;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.profileName {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: bold;
+  word-break: break-all;
+}
+
+.profileMeta {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.sectionTitle {
+  font-family: Arial, Verdana, Helvetica, sans-serif;
+  font-size: 12px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+  margin-top: 4px;
+}
+
+.footer {
+  background: var(--header-bg);
+  color: #ffffff;
+  text-align: center;
+  padding: 14px 22px;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+}
+
+.footer a { color: #ffffff; font-weight: normal; text-decoration: underline; }
