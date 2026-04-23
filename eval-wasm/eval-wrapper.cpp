@@ -35,6 +35,19 @@
 
 using json = nlohmann::ordered_json;
 
+// ── Input size / parameter caps ─────────────────────────────────────────────
+// Size cap: reject pathological multi-GB "profiles" before the wasm heap
+// copy. 16 MB is generous — real ICC profiles top out around 2 MB, and
+// even iccMAX spectral profiles fit well under this.
+static constexpr std::size_t kMaxIccBytes = 16ULL * 1024 * 1024;
+
+// Granularity cap: CIccEvalCompare samples a gran^3 grid per channel. At
+// gran=64 on a 4-channel CMYK profile that's 64^3 × 4 ≈ 1 M ops per pass;
+// at gran=255 it's ~66 M ops. We cap at 64 to keep a single Evaluate click
+// from locking the main thread on a complex profile. The library default
+// is 17 (gran=0 → library picks default).
+static constexpr int kMaxGran = 64;
+
 namespace {
 
 // Collects the same min / mean / max ΔE stats as CIccMinMaxEval in the
@@ -94,14 +107,21 @@ static std::string roundTripProfile(emscripten::val bytesVal, int intent,
   if (intent < 0 || intent > 3) {
     throw std::runtime_error("intent must be 0..3 (perceptual/relative/saturation/absolute)");
   }
-  if (gran < 0 || gran > 255) {
-    throw std::runtime_error("gran must be 0..255");
+  if (gran < 0 || gran > kMaxGran) {
+    throw std::runtime_error("gran must be 0.." + std::to_string(kMaxGran));
+  }
+
+  // Size gate before convertJSArrayToNumberVector — the full copy into
+  // wasm heap happens there, so reject oversized inputs first.
+  const std::size_t inLen = bytesVal["length"].as<std::size_t>();
+  if (inLen < 128) {
+    throw std::runtime_error("profile bytes too small to be an ICC profile");
+  }
+  if (inLen > kMaxIccBytes) {
+    throw std::runtime_error("ICC profile exceeds " + std::to_string(kMaxIccBytes / (1024 * 1024)) + " MB limit");
   }
 
   auto bytes = emscripten::convertJSArrayToNumberVector<std::uint8_t>(bytesVal);
-  if (bytes.size() < 128) {
-    throw std::runtime_error("profile bytes too small to be an ICC profile");
-  }
 
   // OpenIccProfile(pMem, nSize) keeps its own reference to the buffer for
   // the life of the returned object, so we keep `bytes` in scope until the

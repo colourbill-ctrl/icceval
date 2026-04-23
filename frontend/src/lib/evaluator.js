@@ -10,6 +10,11 @@
 const WASM_DIR = '/wasm/'
 let modulePromise = null
 
+// Mirror the C++ caps so the user gets a clean error before we pay for
+// an ArrayBuffer→Uint8Array→wasm memcpy. Keep in sync with eval-wrapper.cpp.
+export const MAX_ICC_BYTES = 16 * 1024 * 1024   // 16 MB
+export const MAX_GRAN      = 64
+
 async function loadModule() {
   if (!modulePromise) {
     modulePromise = (async () => {
@@ -40,7 +45,11 @@ function toError(mod, e) {
   if (mod.getExceptionMessage) {
     try {
       const msg = mod.getExceptionMessage(e)
-      return new Error(Array.isArray(msg) ? (msg[1] || msg[0]) : String(msg))
+      const err = new Error(Array.isArray(msg) ? (msg[1] || msg[0]) : String(msg))
+      // getExceptionMessage bumps embind's exception refcount — release
+      // it so repeated errors don't leak wasm heap.
+      try { mod.decrementExceptionRefcount?.(e) } catch {}
+      return err
     } catch {}
   }
   return e instanceof Error ? e : new Error(String(e))

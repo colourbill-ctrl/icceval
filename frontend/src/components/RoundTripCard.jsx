@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { roundTripProfile } from '../lib/evaluator.js'
+import { roundTripProfile, MAX_GRAN } from '../lib/evaluator.js'
 import styles from './RoundTripCard.module.css'
 
 const INTENTS = [
@@ -57,13 +57,13 @@ export default function RoundTripCard({ bytes }) {
           <input
             type="number"
             min="0"
-            max="255"
+            max={MAX_GRAN}
             step="1"
             value={gran}
-            onChange={(e) => setGran(Math.max(0, Math.min(255, Number(e.target.value) || 0)))}
+            onChange={(e) => setGran(Math.max(0, Math.min(MAX_GRAN, Number(e.target.value) || 0)))}
             disabled={busy}
           />
-          <span className={styles.hint}>0 = library default (17)</span>
+          <span className={styles.hint}>0 = library default (17), max {MAX_GRAN}</span>
         </label>
 
         <label className={`${styles.control} ${styles.controlInline}`}>

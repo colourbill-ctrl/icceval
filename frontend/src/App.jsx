@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import DropZone from './components/DropZone.jsx'
 import RoundTripCard from './components/RoundTripCard.jsx'
-import { preloadEvaluator } from './lib/evaluator.js'
+import { preloadEvaluator, MAX_ICC_BYTES } from './lib/evaluator.js'
 import styles from './App.module.css'
 
 /**
@@ -19,6 +19,10 @@ export default function App() {
   const handleFile = useCallback(async (file) => {
     if (!file) return
     setError(null); setProfile(null)
+    if (file.size > MAX_ICC_BYTES) {
+      setError(`Profile is ${(file.size / 1024 / 1024).toFixed(1)} MB — limit is ${MAX_ICC_BYTES / 1024 / 1024} MB.`)
+      return
+    }
     try {
       const buffer = await file.arrayBuffer()
       setProfile({ filename: file.name, bytes: new Uint8Array(buffer) })
